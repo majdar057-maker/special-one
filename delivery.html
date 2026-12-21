@@ -179,7 +179,7 @@ progress{width:100%;accent-color:var(--green)}
 </style></head>
 <body data-view="delivery">
 <div class="shell"><header><img class="logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgYXJpYS1oaWRkZW49InRydWUiPgogICAgICAgICAgICAgIDxwYXRoIGQ9Ik0zMiAxMCBDMjIgNywgOCAxMywgNiAyOSBDNCA0NiwgMTUgNTgsIDI3IDU5IEMzMCA1OSwgMzEgNTgsIDMyIDU4IEMzMyA1OCwgMzQgNTksIDM3IDU5IEM0OSA1OCwgNjAgNDYsIDU4IDI5IEM1NiAxMywgNDIgNywgMzIgMTAgWiIgZmlsbD0iIzE2QTM0QSIvPgogICAgICAgICAgICAgIDxwYXRoIGQ9Ik0yMCAyMiBMMjUgMTggTDMxIDE4IEwzMSA0NCBMMjAgNDQgTDIwIDM5IEwyNCAzOSBMMjQgMjUgTDIwIDI1IFoiIGZpbGw9IiNDMDQyOTYiLz4KICAgICAgICAgICAgICA8cGF0aCBkPSJNMzAgMjMgTDQ2IDI1IEw0MyA0MyBDNDIgNDUgMzggNDYgMzUgNDYgQzMyIDQ2IDMwIDQ0IDMwIDQyIFoiIGZpbGw9IiNGOTczMTYiIHN0cm9rZT0iIzM4QkRGOCIgc3Ryb2tlLXdpZHRoPSIyIi8+CiAgICAgICAgICAgIDwvc3ZnPg==" alt=""><div class="brand"><h1>سبيشل وان</h1><p class="sub">التوصيل · عرض بلا حسابات</p></div><button id="theme" type="button" aria-label="المظهر الداكن">☾</button></header>
-<p id="notice" class="notice" role="status" hidden></p><main id="app"></main></div>
+<p id="notice" class="notice" role="status" hidden></p><main id="app"><section class="card"><h2>التوصيل</h2><p>الطلبات الجاهزة من الكاشير تظهر هنا.</p><p class="notice">افتح الصفحة في Chrome لاستخدام العرض التفاعلي.</p></section></main></div>
 <div id="dock" class="bottom" hidden></div><dialog id="modal"></dialog>
 <script>
 // Set the URL and publishable key of the dedicated Special One demo to enable the cloud bridge.
@@ -391,20 +391,30 @@ const publicPhoto=path=>/^(brand|products)\/[0-9a-f-]+\.[a-z]+$/.test(path||'')?
 const staffView=custRole?'':role;
 let token=staffView?new URLSearchParams(location.hash.slice(1)).get('demo'):null;
 if(staffView&&token&&/^[a-zA-Z0-9_-]{32,100}$/.test(token)){
- sessionStorage.setItem('so-demo-token-'+role,token);
- history.replaceState(null,'',location.pathname+location.search);
+ try{sessionStorage.setItem('so-demo-token-'+role,token);history.replaceState(null,'',location.pathname+location.search);}catch{}
 }
-token=staffView?sessionStorage.getItem('so-demo-token-'+role):null;
+if(staffView&&!token){try{token=sessionStorage.getItem('so-demo-token-'+role);}catch{}}
 const K='special-one-guest-v1', OWNER=K+'-owner';
-let owner=localStorage.getItem(OWNER); if(!owner){owner=crypto.randomUUID();localStorage.setItem(OWNER,owner);}
+const tmp=new Map();
+const shellGet=k=>{try{return localStorage.getItem(k)??tmp.get(k)??null}catch{return tmp.get(k)??null}};
+const shellSet=(k,v)=>{tmp.set(k,v);try{localStorage.setItem(k,v);}catch{}};
+const uuid=()=>{
+ if(typeof globalThis.crypto?.randomUUID==='function')return crypto.randomUUID();
+ const b=new Uint8Array(16);
+ if(typeof globalThis.crypto?.getRandomValues==='function')crypto.getRandomValues(b);
+ else {if(cloud)throw Error('secure_context_required');for(let i=0;i<16;i++)b[i]=Math.floor(Math.random()*256);}
+ b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+ const x=Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');return x.replace(/^(........)(....)(....)(....)/,'$1-$2-$3-$4-');
+};
+let owner=shellGet(OWNER);if(!owner){owner=uuid();shellSet(OWNER,owner);}
 let channel;try{channel=new BroadcastChannel(K)}catch{}
 const cart=new Map(), selections=new Map();
 let active='الكل', term='', showing='menu', updated=0, orders=[], initial=Date.now();
 let syncing=false, notifyTimeout;
 const S={new:'وصل الطلب',preparing:'قيد التحضير',ready:'جاهز',assigned:'مع التوصيل',done:'تم التسليم',canceled:'ملغى'};
 const show=(text,error=false)=>{clearTimeout(notifyTimeout);const n=$('#notice');n.textContent=text;n.classList.toggle('error',error);n.hidden=false;notifyTimeout=setTimeout(()=>{n.hidden=true},5500);};
-const stash=()=>{try{return JSON.parse(localStorage.getItem(K)||'[]').filter(o=>Date.now()-o.when<86400000);}catch{return [];}};
-function write(o){localStorage.setItem(K,JSON.stringify(o.slice(0,200)));channel?.postMessage('orders');}
+const stash=()=>{try{return JSON.parse(shellGet(K)||'[]').filter(o=>Date.now()-o.when<86400000);}catch{return [];}};
+function write(o){shellSet(K,JSON.stringify(o.slice(0,200)));channel?.postMessage('orders');}
 const cat=(id)=>C.find(p=>p.id===id);
 const storableLines=(lines)=>{
  if(!Array.isArray(lines)||!lines.length||lines.length>25)throw Error('empty');
@@ -472,7 +482,7 @@ const actions=o=>cashRole?({new:[['preparing','قبول الطلب'],['canceled'
  driverRole?({ready:[['assigned','استلام'],],assigned:[['done','تم التسليم']]})[o.stage]:[];
 function drawOrders(){
  const m=$('#order-list');if(!m)return;
- m.innerHTML=orders.length?orders.map(o=>'<article class="card stack"><div class="row spread"><strong dir="ltr">#'+H(o.id.slice(0,8))+'</strong><span class="pill">'+H(S[o.stage])+'</span></div><div>'+asLines(o.lines)+'</div><p>الإجمالي: <strong>'+money(o.sum)+'</strong></p><div class="row">'+(actions(o)||[]).map(([v,n])=>'<button class="'+(v==='canceled'?'danger':'primary')+'" data-order="'+H(o.id)+'" data-advance="'+v+'">'+n+'</button>').join('')+'</div></article>').join(''):'<p class="card">ما في طلبات تجريبية حالياً.</p>';
+ m.innerHTML=orders.length?orders.map(o=>'<article class="card stack"><div class="row spread"><strong dir="ltr">#'+H(o.id.slice(0,8))+'</strong><span class="pill">'+H(S[o.stage])+'</span></div><div>'+asLines(o.lines)+'</div><p>الإجمالي: <strong>'+money(o.sum)+'</strong></p><div class="row">'+(actions(o)||[]).map(([v,n])=>'<button class="'+(v==='canceled'?'danger':'primary')+'" data-order="'+H(o.id)+'" data-advance="'+v+'">'+n+'</button>').join('')+'</div></article>').join('') :'<p class="card">'+(custRole?'ما في طلبات تجريبية بعد. افتح المنيو وأرسل أول طلب.':cashRole?'بانتظار طلب تجريبي من صفحة الزبون.':'الطلب بيظهر هون بعد ما الكاشير يعلّمه جاهز للتوصيل.')+'</p>';
 }
 function orderFrame(){
  root.innerHTML='<section class="toolbar"><div class="row spread"><h2>'+(custRole?'طلباتي التجريبية':cashRole?'طلبات الكاشير':'طلبات التوصيل')+'</h2>'+(custRole?'<button data-back>المنيو</button>':'<button data-refresh>تحديث</button>')+
@@ -519,7 +529,7 @@ modal.addEventListener('click',async e=>{
  if(b.hasAttribute('data-close'))modal.close();
  if(b.hasAttribute('data-remove')){cart.delete(b.dataset.remove);orderId=null;dock();if(cart.size)openCart();else modal.close();}
  if(b.hasAttribute('data-place')&&!b.disabled){
-  b.disabled=true;orderId??=crypto.randomUUID();
+  b.disabled=true;orderId??=uuid();
   try{const id=await rpc('place',{id:orderId,lines:[...cart.values()].map(({id,size,qty})=>({id,size,qty}))});
    if(id!==orderId)throw Error('missing');
    orderId=null;cart.clear();modal.close();dock();showing='orders';orderFrame();await sync(true);show('تسجّل الطلب التجريبي.');
@@ -530,7 +540,7 @@ window.addEventListener('storage',e=>{if(e.key===K)sync();});
 if(channel)channel.onmessage=()=>sync();
 if(cloud)setInterval(()=>{if(document.visibilityState==='visible')sync()},4000);
 $('#theme').onclick=()=>document.documentElement.classList.toggle('dark');
-if(custRole){home();dock();
+if(custRole){home();dock();const splash=$('#splash-screen');if(splash) {splash.hidden=false;}
  if(cloud){
   const read=path=>fetch(cfg.url+'/rest/v1/'+path,{headers:{apikey:cfg.key}}).then(r=>r.ok?r.json():[]);
   Promise.all([read('so_products?select=id,image_path'),read('so_settings?select=logo_path&id=eq.1')]).then(([imgs,brand])=>{
