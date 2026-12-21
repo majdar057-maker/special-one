@@ -278,7 +278,7 @@ begin;
 create schema so_guest_private;
 revoke all on schema so_guest_private from public, anon, authenticated;
 grant usage on schema so_guest_private to anon,authenticated;
-create table so_guest_private.catalog(id text primary key,name text not null,sizes jsonb not null);
+create table so_guest_private.catalog(id text primary key,name text not null, description text not null, allergens text not null, art text not null,sizes jsonb not null);
 create table so_guest_private.staff_link(role text primary key check(role in ('cashier','delivery')),hash bytea not null,expires_at timestamptz not null);
 create table so_guest_private.orders(
  id uuid primary key,owner uuid not null,created_at timestamptz not null default now(),stage text not null default 'new'
@@ -290,23 +290,23 @@ revoke all on all tables in schema so_guest_private from public, anon, authentic
 alter table so_guest_private.catalog enable row level security;
 alter table so_guest_private.staff_link enable row level security;
 alter table so_guest_private.orders enable row level security;
-insert into so_guest_private.catalog(id,name,sizes) values
-('m1','مانجو طبيعي فريش','{"صغير": 12000, "وسط": 16000, "كبير": 20000, "عبوة 1 لتر": 42000}'::jsonb),
-('m2','كوكتيل سبيشل وان','{"صغير": 18000, "وسط": 24000, "كبير": 30000, "عبوة 1 لتر": 65000}'::jsonb),
-('m3','أفوكادو بالعسل والقشطة','{"صغير": 20000, "وسط": 26000, "كبير": 32000, "عبوة 1 لتر": 70000}'::jsonb),
-('m4','برتقال فريش معصور','{"صغير": 9000, "وسط": 12000, "كبير": 15000, "عبوة 1 لتر": 32000}'::jsonb),
-('m5','فراولة بالحليب والكريمة','{"صغير": 13000, "وسط": 17000, "كبير": 22000, "عبوة 1 لتر": 46000}'::jsonb),
-('m6','سلطة فواكه سبيشل','{"عادي": 22000, "وسط": 28000, "عائلي": 55000}'::jsonb),
-('m7','سلطة فواكه بالقشطة والعسل','{"عادي": 28000, "وسط": 36000, "عائلي": 68000}'::jsonb),
-('m8','غوفر نوتيلا وفريز','{"عادي": 24000, "وسط": 30000, "دبل": 42000}'::jsonb),
-('m9','وافل لوتس وفواكه','{"عادي": 26000, "وسط": 32000, "دبل": 45000}'::jsonb),
-('m10','إمبراطور سبيشل وان','{"عادي": 32000, "وسط": 40000, "عائلي": 75000}'::jsonb),
-('m11','قشاطي فواكه ومكسرات','{"عادي": 26000, "وسط": 34000, "عائلي": 65000}'::jsonb),
-('o1','عرض الثنائي المنعش 🥭','{"عرض": 69000}'::jsonb),
-('o2','عرض العائلة - عبوة 1 لتر 🍊','{"عرض": 82000}'::jsonb);
+insert into so_guest_private.catalog(id,name,description,allergens,art,sizes) values
+('m1','مانجو طبيعي فريش','مانجو طبيعي 100%، ثلج نقي، سكر حسب الرغبة','','mango','{"صغير": 12000, "وسط": 16000, "كبير": 20000, "عبوة 1 لتر": 42000}'::jsonb),
+('m2','كوكتيل سبيشل وان','طبقات مانجو، فراولة، أفوكادو، قشطة، عسل ومكسرات','مكسرات، ألبان','cocktail','{"صغير": 18000, "وسط": 24000, "كبير": 30000, "عبوة 1 لتر": 65000}'::jsonb),
+('m3','أفوكادو بالعسل والقشطة','أفوكادو طازج، حليب، قشطة بلدية، عسل طبيعي، فستق','مكسرات، ألبان','avocado','{"صغير": 20000, "وسط": 26000, "كبير": 32000, "عبوة 1 لتر": 70000}'::jsonb),
+('m4','برتقال فريش معصور','برتقال بلدي طازج معصور لحظة الطلب','','orange','{"صغير": 9000, "وسط": 12000, "كبير": 15000, "عبوة 1 لتر": 32000}'::jsonb),
+('m5','فراولة بالحليب والكريمة','فراولة طازجة، حليب بارد، كريمة خفق','ألبان','strawberry','{"صغير": 13000, "وسط": 17000, "كبير": 22000, "عبوة 1 لتر": 46000}'::jsonb),
+('m6','سلطة فواكه سبيشل','مانجو، فراولة، موز، كيوي، تفاح، عصير مانجو طبيعي','','salad','{"عادي": 22000, "وسط": 28000, "عائلي": 55000}'::jsonb),
+('m7','سلطة فواكه بالقشطة والعسل','فواكه موسمية طازجة، قشطة بلدية، عسل، مكسرات وبوظة','مكسرات، ألبان','salad','{"عادي": 28000, "وسط": 36000, "عائلي": 68000}'::jsonb),
+('m8','غوفر نوتيلا وفريز','عجينة غوفر ساخنة مقرمشة، شوكولا نوتيلا غنية، فريز وبندق','مكسرات، ألبان','waffle','{"عادي": 24000, "وسط": 30000, "دبل": 42000}'::jsonb),
+('m9','وافل لوتس وفواكه','وافل بلجيكي، زبدة وبسكويت لوتس، موز وفراولة طازجة','ألبان','waffle','{"عادي": 26000, "وسط": 32000, "دبل": 45000}'::jsonb),
+('m10','إمبراطور سبيشل وان','طبقات كوكتيل فاخر، بوظة عربية، قشطة، فواكه ومكسرات','مكسرات، ألبان','qashtouta','{"عادي": 32000, "وسط": 40000, "عائلي": 75000}'::jsonb),
+('m11','قشاطي فواكه ومكسرات','قشطة بلدية غنية، فواكه طازجة، عسل طبيعي وفستق حلبي','مكسرات، ألبان','qashtouta','{"عادي": 26000, "وسط": 34000, "عائلي": 65000}'::jsonb),
+('o1','عرض الثنائي المنعش 🥭','2 كوكتيل سبيشل وان كبير + غوفر نوتيلا عادي','','offer','{"عرض": 69000}'::jsonb),
+('o2','عرض العائلة - عبوة 1 لتر 🍊','عبوة 1 لتر مانجو طبيعي + سلطة فواكه سبيشل عائلي','','mango','{"عرض": 82000}'::jsonb);
 create function so_guest_private.exchange(p_op text,p_role text,p_token text,p_owner uuid,p_payload jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare item record; order_id uuid; current_stage text; next_stage text; built jsonb:='[]'; cost bigint:=0; unit bigint; label text; result jsonb;
+declare item record; order_id uuid; current_stage text; next_stage text; built jsonb:='[]'; cost bigint:=0; unit bigint; label text; description text; allergens text; art text; photo text; result jsonb;
 begin
  if p_role is null or p_role not in ('customer','cashier','delivery') or p_owner is null then raise insufficient_privilege; end if;
  if p_role<>'customer' and not exists(
@@ -335,10 +335,12 @@ begin
   for item in select * from jsonb_to_recordset(p_payload->'lines') as x(id text,size text,qty integer)
   loop
    if item.qty is null or item.qty not between 1 and 99 then raise exception 'invalid_quantity';end if;
-   select c.name,(c.sizes->>item.size)::bigint into label,unit from so_guest_private.catalog c where c.id=item.id;
+   select c.name,(c.sizes->>item.size)::bigint,coalesce(p.description,c.description),coalesce(p.allergens,c.allergens),coalesce(p.art,c.art),p.image_path
+   into label,unit,description,allergens,art,photo from so_guest_private.catalog c
+   left join public.so_products p on p.id=c.id and p.enabled where c.id=item.id;
    if unit is null then raise exception 'unknown_product';end if;
    cost:=cost+unit*item.qty;
-   built:=built||jsonb_build_array(jsonb_build_object('id',item.id,'name',label,'size',item.size,'qty',item.qty,'price',unit));
+   built:=built||jsonb_build_array(jsonb_build_object('id',item.id,'name',label,'size',item.size,'qty',item.qty,'price',unit,'description',description,'allergens',allergens,'art',art,'image_path',photo));
   end loop;
   delete from so_guest_private.orders where created_at<now()-interval '2 days';
   insert into so_guest_private.orders(id,owner,lines,amount) values(order_id,p_owner,built,cost);

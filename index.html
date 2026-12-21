@@ -176,7 +176,8 @@ progress{width:100%;accent-color:var(--green)}
 @media(max-width:350px){.shell{padding-inline:9px}.card{padding:10px}.qty{grid-template-columns:32px 19px 32px}.item-actions{gap:4px}.item-actions .primary{font-size:13px}}
 #print-area{display:none}
 @media print{body>*{display:none!important} #print-area:not([hidden]){display:block!important;max-width:80mm;margin:0;color:#000;font:12px/1.6 Cairo,sans-serif} #print-area h2{text-align:center} @page{margin:3mm}}
-</style></head>
+
+.order-product{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;border-bottom:1px solid var(--line)}.order-product img{width:58px;height:58px;border-radius:10px;object-fit:cover;background:var(--cream)}.order-product .stack{gap:4px}.order-facts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}.order-product h3{line-height:1.5}</style></head>
 <body data-view="customer">  <div id="splash-screen" hidden>
     <div id="splash-svg-container" class="w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
       <svg viewBox="0 0 320 320" class="w-full h-full drop-shadow-xl" xmlns="http://www.w3.org/2000/svg">
@@ -598,7 +599,7 @@ const H=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const C=window.SO_CATALOG, A=window.SO_ART, cfg=window.SO_DEMO;
 const cashRole=role==='cashier', driverRole=role==='delivery', custRole=role==='customer';
 const cloud=/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cfg.url||'') && /^(sb_publishable_|eyJ)/.test(cfg.key||'');
-const photos=new Map();
+const photos=new Map(), photoPaths=new Map();
 const publicPhoto=path=>/^(brand|products)\/[0-9a-f-]+\.[a-z]+$/.test(path||'')?cfg.url+'/storage/v1/object/public/special-one-public-images/'+path:null;
 const staffView=custRole?'':role;
 let token=staffView?new URLSearchParams(location.hash.slice(1)).get('demo'):null;
@@ -631,7 +632,7 @@ const cat=(id)=>C.find(p=>p.id===id);
 const storableLines=(lines)=>{
  if(!Array.isArray(lines)||!lines.length||lines.length>25)throw Error('empty');
  return lines.map(l=>{const p=cat(l.id),price=p?.sizes[l.size];if(!price||!Number.isInteger(l.qty)||l.qty<1||l.qty>99)throw Error('invalid');
- return {id:l.id,name:p.name,size:l.size,qty:l.qty,price};});
+ return {id:l.id,name:p.name,size:l.size,qty:l.qty,price,description:p.ingredients,allergens:p.allergens.join('، '),art:p.art};});
 };
 const total=a=>a.reduce((s,l)=>s+l.qty*l.price,0);
 function transition(from,to,r) {
@@ -683,7 +684,17 @@ function dock(){
  const d=$('#dock');d.hidden=!cart.size;
  d.innerHTML='<div class="row spread"><button class="primary" data-cart>السلة · '+N([...cart.values()].reduce((s,l)=>s+l.qty,0))+'</button><strong>'+money(total([...cart.values()]))+'</strong></div>';
 }
-const asLines=lines=>lines.map(l=>'<div class="list-line"><span><strong>'+H(l.name)+'</strong> · '+H(l.size)+' × <bdi>'+N(l.qty)+'</bdi></span><span>'+money(l.price*l.qty)+'</span></div>').join('');
+const asLines=lines=>lines.map(l=>{
+ const product=cat(l.id), art=A[l.art]||A[product?.art]||A.cocktail;
+ const photo=publicPhoto(l.image_path||photoPaths.get(l.id))||art;
+ const details=l.description??product?.ingredients??'', allergens=l.allergens??product?.allergens?.join('، ')??'';
+ return '<div class="order-product"><img src="'+H(photo)+'" data-order-fallback="'+H(art)+'" alt="'+H(l.name)+'" loading="lazy">' +
+  '<div class="stack"><div><h3>'+H(l.name)+'</h3>'+(details?'<p class="sub">'+H(details)+'</p>':'')+
+  (allergens?'<small>الحساسية: '+H(allergens)+'</small>':'')+'</div>'+
+  '<div class="order-facts"><span>الحجم: <b>'+H(l.size)+'</b></span><span>الكمية: <bdi>'+N(l.qty)+'</bdi></span><span>سعر الوحدة: '+money(l.price)+'</span></div>'+
+  '<strong class="price">إجمالي الصنف: '+money(l.price*l.qty)+'</strong></div></div>';
+}).join('');
+root.addEventListener('error',e=>{const t=e.target;if(t instanceof HTMLImageElement&&t.dataset.orderFallback){t.src=t.dataset.orderFallback;delete t.dataset.orderFallback;}},true);
 function openCart(){
  modal.innerHTML='<div class="row spread"><h2>السلة التجريبية</h2><button data-close>إغلاق</button></div>'+
  [...cart].map(([k,l])=>'<div class="list-line"><span>'+H(l.name)+' · '+H(l.size)+' × <bdi>'+N(l.qty)+'</bdi></span><button data-remove="'+H(k)+'">حذف</button></div>').join('')+
@@ -752,16 +763,15 @@ window.addEventListener('storage',e=>{if(e.key===K)sync();});
 if(channel)channel.onmessage=()=>sync();
 if(cloud)setInterval(()=>{if(document.visibilityState==='visible')sync()},4000);
 $('#theme').onclick=()=>document.documentElement.classList.toggle('dark');
-if(custRole){home();dock();const splash=$('#splash-screen');if(splash) {splash.hidden=false;}
+if(custRole){home();dock();const splash=$('#splash-screen');if(splash) splash.hidden=false;}else{showing='orders';orderFrame();}
  if(cloud){
   const read=path=>fetch(cfg.url+'/rest/v1/'+path,{headers:{apikey:cfg.key}}).then(r=>r.ok?r.json():[]);
   Promise.all([read('so_products?select=id,image_path'),read('so_settings?select=logo_path&id=eq.1')]).then(([imgs,brand])=>{
-   for(const x of imgs){const u=publicPhoto(x.image_path);if(u)photos.set(x.id,u);}
+   for(const x of imgs){const u=publicPhoto(x.image_path);if(u){photos.set(x.id,u);photoPaths.set(x.id,x.image_path);}}
    const logo=publicPhoto(brand[0]?.logo_path);if(logo)document.querySelector('header .logo').src=logo;
-   menu();
+   menu();drawOrders();
   }).catch(()=>{});
  }
-}else{showing='orders';orderFrame();}
 sync();
 
 </script>
